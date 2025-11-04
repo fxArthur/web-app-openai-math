@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+  <meta charset="UTF-8" />
+  <title>Calculadora con OpenAI + LaTeX</title>
+
+  <!-- Bootstrap 5 -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+
+  <!-- MathJax para renderizar LaTeX -->
+  <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+
+  <style>
+    body {
+      background: #f5f5f5;
+    }
+
+    .latex-box {
+      min-height: 60px;
+      padding: 10px;
+      background: #ffffff;
+      border-radius: 0.5rem;
+      border: 1px solid #dee2e6;
+    }
+  </style>
+</head>
+
+<body>
+  <nav class="navbar navbar-expand-lg navbar-dark bg-dark mb-4">
+    <div class="container">
+      <a class="navbar-brand" href="#">Calculadora IA + LaTeX</a>
+    </div>
+  </nav>
+
+  <div class="container">
+    <div class="row justify-content-center">
+      <div class="col-lg-8">
+        <div class="card shadow-sm">
+          <div class="card-body">
+            <h5 class="card-title mb-3">
+              Evaluar operación matemática con OpenAI
+            </h5>
+
+            <p class="text-muted">
+              Escribe una operación, por ejemplo:
+              <code>(3^2 + 4^2) / 2</code> o
+              <code>integral de x^2 desde 0 hasta 1</code>.
+            </p>
+
+            <!-- Campo para la operación -->
+            <div class="mb-3">
+              <label for="operationInput" class="form-label">
+                Operación matemática
+              </label>
+              <input type="text" class="form-control" id="operationInput" placeholder="Ejemplo: (3*5 + 2)/7" />
+            </div>
+
+            <!-- Botón -->
+            <div class="d-grid d-md-flex justify-content-md-end gap-2 mb-3">
+              <button id="btnClear" class="btn btn-outline-secondary">
+                Limpiar
+              </button>
+              <button id="btnEvaluate" class="btn btn-primary">
+                Evaluar con OpenAI
+              </button>
+            </div>
+
+            <!-- Mensajes de estado -->
+            <div id="statusMessage" class="mb-3 text-muted"></div>
+
+            <!-- Resultados -->
+            <h6>Resultado numérico:</h6>
+            <div class="latex-box mb-3" id="resultValue">
+              <span class="text-muted">Sin resultado aún…</span>
+            </div>
+
+            <h6>Expresión en LaTeX:</h6>
+            <div class="latex-box" id="resultLatex">
+              <span class="text-muted">Sin resultado aún…</span>
+            </div>
+          </div>
+        </div>
+
+        <p class="mt-3 text-center text-muted">
+          Desarrollado por Arturo Arenas Téllez
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Variable global que usará tu fetch a OpenAI
+    let OPENAI_API_KEY = "";
+
+    // (Opcional) Deshabilita "Evaluar" hasta tener la key
+    if (typeof btnEvaluate !== "undefined") {
+      btnEvaluate.disabled = true;
+      btnEvaluate.title = "Cargando API key…";
+    }
+
+    /**
+     * Carga la API key desde el endpoint indicado (método GET)
+     * Soporta respuestas como:
+     *  - { "apiKey": "sk-..." }
+     *  - { "key": "sk-..." } / { "value": "sk-..." } / { "token": "sk-..." }
+     *  - [ { "apiKey": "sk-..." }, ... ]
+     *  - "sk-..."
+     */
+    async function loadOpenAIKey() {
+      const url = "https://690a3e871a446bb9cc21f3be.mockapi.io/apiKeyOpenAI";
+      try {
+        // Feedback visual (si existen estos elementos en tu HTML)
+        if (typeof statusMessage !== "undefined") {
+          statusMessage.textContent = "Cargando API key…";
+          statusMessage.classList.remove("text-danger", "text-success");
+          statusMessage.classList.add("text-muted");
+        }
+
+        const resp = await fetch(url, { method: "GET" });
+        if (!resp.ok) {
+          const txt = await resp.text().catch(() => "");
+          throw new Error(`HTTP ${resp.status} al obtener API key. ${txt || ""}`);
+        }
+
+        const data = await resp.json();
+
+        // Detecta la key en varios formatos
+        let key = null;
+        if (typeof data === "string") {
+          key = data;
+        } else if (Array.isArray(data)) {
+          const item = data[0] || {};
+          key = item.apiKey || item.key || item.value || item.token || null;
+        } else if (data && typeof data === "object") {
+          key = data.apiKey || data.key || data.value || data.token || null;
+        }
+
+        if (!key || typeof key !== "string") {
+          throw new Error("No se encontró un campo de API key válido en la respuesta.");
+        }
+
+        OPENAI_API_KEY = key.trim();
+
+        // Habilita el botón "Evaluar" y muestra estado
+        if (typeof btnEvaluate !== "undefined") {
+          btnEvaluate.disabled = false;
+          btnEvaluate.title = "";
+        }
+        if (typeof statusMessage !== "undefined") {
+          statusMessage.textContent = "API key cargada ✅";
+          statusMessage.classList.remove("text-danger", "text-muted");
+          statusMessage.classList.add("text-success");
+        }
+      } catch (err) {
+        console.error(err);
+        if (typeof statusMessage !== "undefined") {
+          statusMessage.textContent = "No se pudo cargar la API key. Revisa la consola.";
+          statusMessage.classList.remove("text-success", "text-muted");
+          statusMessage.classList.add("text-danger");
+        }
+      }
+    }
+
+    // Carga la key al iniciar la página
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", loadOpenAIKey);
+    } else {
+      loadOpenAIKey();
+    }
+  </script>
+
+  <!-- Bootstrap JS (opcional, por si usas componentes interactivos) -->
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+
+  <!-- Tu JS -->
+  <script src="./js/app.js"></script>
+
+</body>
+</html>
